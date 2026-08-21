@@ -87,7 +87,8 @@ running-percentile gate.
 
 ```
 decks/       Part 1 (symbolic KD) and Part 2 (experiments & results) presentations
-report/      final report
+report/      final report (submitted document: describes the proposed framework;
+             measured outcomes live in results/)
 notebooks/   P1 ADCFT ablation notebook (Kaggle-ready)
 experiments/ teacher-prompt fix, percentile-gated run, diagnostics, analysis
 results/     full result tables with caveats and non-claims
