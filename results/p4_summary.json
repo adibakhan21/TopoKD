@@ -1,0 +1,23 @@
+{
+  "cfg": {
+    "teacher": "openai/clip-vit-base-patch32",
+    "layers": 6,
+    "n_train": 10000,
+    "epochs": 3,
+    "bs": 64,
+    "lr": 0.0001,
+    "beta_kd": 1.0,
+    "beta_gram": 1.0,
+    "seed": 0
+  },
+  "teacher_params": 151277313,
+  "student_params": 89835777,
+  "compression": 1.683931703512733,
+  "results": {
+    "teacher": 63.27,
+    "untrained": 1.0,
+    "A_feature_mse": 16.79,
+    "B_logit_kd": 5.74,
+    "C_crossmodal_gram": 5.87
+  }
+}

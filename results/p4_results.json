@@ -1,0 +1,7 @@
+{
+  "teacher": 63.27,
+  "untrained": 1.0,
+  "A_feature_mse": 16.79,
+  "B_logit_kd": 5.74,
+  "C_crossmodal_gram": 5.87
+}

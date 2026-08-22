@@ -1,117 +1,67 @@
-# TopoKD — Robust & Dynamic Symbolic Knowledge Distillation
+# TopoKD — dynamic and geometry-aware knowledge distillation
 
-Undergraduate Research Project (UGP), Jun 2025 – May 2026
-**Adiba Khan** (230061) · Dept. of Chemistry, IIT Kanpur
-Mentor: **Prof. Rajesh M. Hegde** · MIPS Lab, Dept. of Electrical Engineering, IIT Kanpur
+Undergraduate project (Jun 2025 – May 2026), MIPS Lab, Dept. of Electrical Engineering, IIT Kanpur.
+Mentor: Prof. Rajesh M. Hegde.
 
----
+Symbolic Knowledge Distillation (West et al., NAACL'22) is a one-way pipeline: a teacher writes a
+corpus once, and the student then studies that fixed corpus with no way to ask about the examples it
+is least confident on. This repository contains four experiments that test two changes to that setup
+and then measure what the resulting students cost to run.
 
-## What this is
-
-Symbolic Knowledge Distillation (West et al., NAACL 2022) trains a compact student on a corpus
-generated **once** by a large teacher. The student studies a fixed textbook and has no way to ask for
-help when it is confused.
-
-This project asks whether letting the student **re-consult the teacher only when it is uncertain** is a
-better use of the same teacher budget — and then actually tests that claim instead of asserting it.
-
-Three components:
-
-1. **ADCFT** (Adaptive Dynamic Confusion-Triggered Fine-Tuning) — an online loop where the student
-   scores its own predictive uncertainty and queries the teacher only above an adaptive threshold.
-2. **Geometry-aware distillation** — aligning teacher/student *representational structure*
-   (Gram matrix over the batch) rather than matching raw activations or logits alone.
-3. **Edge deployment** — INT8 quantization and CPU inference benchmarking of the distilled student.
+1. **ADCFT** — make teacher consultation *online and conditional*. The student self-scores token-level
+   NLL and queries the teacher only when it clears a running percentile gate.
+2. **Geometry-aware distillation** — match representational *structure* (Gram matrices) rather than
+   activation values, on the argument that value-matching transfers badly across a ViT's width mismatch.
 
 ## Results
 
-All numbers are measured. Full tables and caveats in [`results/`](results/).
-
-### ADCFT ablation — matched teacher budget *and* matched gradient steps
-GPT-2 (124M) student ← FLAN-T5-Large (780M) teacher · 100 ATOMIC seed events × 7 relations · 3 seeds
-
-| arm | held-out NLL ↓ | ROUGE-L ↑ |
-|---|---|---|
-| untrained student | 5.013 | 0.068 |
-| Static (SKD baseline) | 4.054 ± 0.634 | 0.093 |
-| Random-online (rate-matched control) | **3.614** ± 0.197 | 0.082 |
-| ADCFT (confusion-gated) | 3.783 ± 0.142 | **0.102** |
-
-Confusion gating won on ROUGE-L but **not** on held-out likelihood, where a rate-matched random
-control was equal or better. Seed variance (σ up to 0.63) exceeds the between-arm gaps, so this is
-reported as **inconclusive**, not a win. Consultation rate 1.2% → 20.6% moves NLL 4.52 → 3.18,
-confirming the gate works as a budget control.
-
-### Geometry-aware distillation — CIFAR-100
-DeiT-Small teacher (81.57%) → DeiT-Tiny student · 20k-image subset · 3 epochs · `L = CE + α·KD + β·Gram`
-
-| arm | α | β | top-1 |
-|---|---|---|---|
-| CE only | – | – | 74.67% |
-| KD | 1.0 | 0 | 71.91% |
-| KD | 0.5 | 0 | 73.99% |
-| KD + Gram | 1.0 | 1 | 74.89% |
-| **KD + Gram** | **0.5** | **1** | **75.29%** |
-
-Gram alignment at fixed α: **+2.98 pts** (α=1.0) and **+1.30 pts** (α=0.5). Logit KD *alone* never beat
-plain fine-tuning — the gain comes from the geometric term. Best student: **3.95× fewer parameters
-(21.7M → 5.5M) at 92.3% of teacher top-1**. Swin-Tiny baseline: 81.71%.
-
-### INT8 quantization — CPU inference
-
-| variant | size | tok/s | NLL | ROUGE-L |
+| | setup | headline | notebook | write-up |
 |---|---|---|---|---|
-| FP32 | 497.8 MB | 33.1 | 3.347 | 0.1026 |
-| INT8, all Linear | 281.7 MB | 54.5 | 8.193 (+145%) | 0.077 |
-| **INT8, `lm_head` excluded** | **243.1 MB (2.05×)** | 39.8 (1.20×) | **3.436 (+2.7%)** | 0.090 (**87.8%**) |
+| **P1** | GPT-2 124M ← FLAN-T5-Large 780M, 700 ATOMIC pairs × 7 relations, 3 seeds | ADCFT **0.102 ROUGE-L** vs 0.082 rate-matched random vs 0.093 static, at matched teacher budget and gradient steps. Held-out NLL ordering is the reverse and is inside seed variance. | [P1](notebooks/P1_adcft_ablation.ipynb) | [P1_RESULTS.md](results/P1_RESULTS.md) |
+| **P2** | INT8 dynamic quantization of the 124M student, CPU | **2.05× smaller, 1.20× faster, 87.8% ROUGE-L retained**; quantizing the weight-tied `lm_head` inflates the checkpoint 39 MB and costs 145% NLL | [P2](notebooks/P2_int8_quantization.ipynb)\* | [P2_RESULTS.md](results/P2_RESULTS.md) |
+| **P3** | DeiT-Tiny 5.5M ← DeiT-Small 21.7M, CIFAR-100 | Gram alignment **+2.98 pp** top-1 over logit-KD at matched loss weight; best student 75.29% = **92.3%** of the teacher at **3.95×** fewer parameters | [P3](notebooks/P3_cifar100_gram_alignment.ipynb)\* | [P3_RESULTS.md](results/P3_RESULTS.md) |
+| **P4** | CLIP ViT-B/32 151M → half-depth student 90M, CIFAR-100 zero-shot | Cross-modal Gram **did not transfer**: +0.13 pp over logit-KD, and both lose ~11 pp to plain feature-space MSE | [P4](notebooks/P4_vlm_crossmodal_gram.ipynb) | [p4_summary.json](results/p4_summary.json) |
 
-Quantizing GPT-2's output projection **both** degrades quality catastrophically **and** makes the model
-*larger* — `lm_head` shares its weight tensor with the token embedding, so quantizing it breaks the tie
-and stores the 50257×768 matrix twice.
+\* P2 and P3's original Kaggle notebooks were lost. These two are reconstructions from the recorded configuration and logged numbers in `results/`, not the executions that produced them — see the provenance note at the top of each notebook.
 
-## Two silent failures worth documenting
+## What the experiments actually establish
 
-Neither raised an error, and in both cases the loss kept going down:
+- Conditional consultation is a working **budget control**. Moving the gate from a 1.2% to a 20.6%
+  consultation rate moves held-out NLL from 4.52 to 3.18 — a clean dose–response. A fixed threshold
+  could not do this: the usable entropy band is ~1.7 nats wide, so 5% vs 10% query rate is a τ
+  difference of 0.04.
+- **Confusion gating did not beat random selection on held-out likelihood.** It wins on ROUGE-L at
+  identical teacher spend and loses on NLL, and the static arm's seed σ is 0.634. At three seeds
+  neither direction is significant. This is reported as-is rather than resolved in the method's favour.
+- The CIFAR-100 gain comes from the **geometric** term, not the logit term. Logit KD alone never beat
+  plain fine-tuning at this budget.
+- The Gram term is **not modality-agnostic**. It helped within a vision tower (P3) and did nothing
+  across image↔text (P4), where it operates on an in-batch similarity matrix whose off-diagonals are
+  arbitrary negatives.
 
-1. **Teacher prompt format.** The reference template was written for a completion-style GPT-3 teacher.
-   Against an instruction-tuned FLAN-T5 it produced fluent 16-word rambles where 4-word answers belonged.
-   Every metric looked plausible; the outputs were useless. Fixed by rewriting to `Event/Question/Answer:`
-   form with beam-4 decoding — median reference length **16 → 4 words**, reference quality **100%**.
-2. **Weight-tied quantization.** See above. The tell was the *size increase*, not the accuracy drop.
+## Scope and limitations
 
-A third: the original fixed confusion threshold (τ=3.5) never gated anything — the entire uncertainty
-distribution spans **1.7 nats**, so a 5% vs 10% query rate differs by τ=0.04. Replaced with an adaptive
-running-percentile gate.
+Read the per-experiment `Limitations` sections before reusing any number. In brief:
+
+- P1 is 3 seeds; the sweep is single-seed and its gate percentile was chosen post-hoc.
+- P3 is one seed per configuration, 3 epochs on a 20k-image CIFAR-100 subset, with α and β selected on
+  the test set. It is a controlled comparison at a fixed small budget, not a benchmark result.
+- P4 is one seed and all three students are far below the teacher; it compares loss terms, not
+  compression.
+- **Not implemented:** Procrustes shape distance, 2nd-order/Hessian alignment, INT4, ImageNet, and any
+  on-device (Jetson / Raspberry Pi) deployment. These appear in the project proposal only.
 
 ## Layout
 
 ```
-decks/       Part 1 (symbolic KD) and Part 2 (experiments & results) presentations
-report/      final report (submitted document: describes the proposed framework;
-             measured outcomes live in results/)
-notebooks/   P1 ADCFT ablation notebook (Kaggle-ready)
-experiments/ teacher-prompt fix, percentile-gated run, diagnostics, analysis
-results/     full result tables with caveats and non-claims
-references/  West et al. (2022), Symbolic Knowledge Distillation, NAACL
+notebooks/   one notebook per experiment, in the order the cells were run
+results/     measured numbers, run logs, and the limitations for each experiment
 ```
 
-## Reproducing
+P1 and P4 were run on Kaggle T4s; P4 is a single script cell because the per-cell version kept losing
+the kernel between arms, so it checkpoints results after each arm and appends to a log.
 
-`notebooks/P1_ADCFT_ablation.ipynb` runs on Kaggle (GPU + **Internet ON**), ~90 min, and checkpoints
-every stage to `/kaggle/working` so a disconnect never costs more than the current stage. Then apply
-`experiments/p1_teacher_prompt_fix.py` and `experiments/p1_percentile_gated_run.py`, and read results with
-`experiments/p1_analysis.py` (standalone — reads saved JSON, survives kernel restarts).
+## Reference
 
-## Scope — what is *not* implemented
-
-Designed and specified in the report, but **not** evaluated: Procrustes alignment, 2nd-order/Hessian
-matching, the cross-modal VLM loop, ImageNet-scale training, and Jetson/Raspberry-Pi deployment.
-CIFAR-100 results use a 20k subset at a 3-epoch budget with a single seed per configuration.
-
-## References
-
-- West, P. et al. (2022). *Symbolic Knowledge Distillation: from General Language Models to Commonsense Models.* NAACL.
-- Williams, A. H. et al. (2021). *Generalized Shape Metrics on Neural Representations.* NeurIPS.
-- Hinton, G., Vinyals, O., Dean, J. (2015). *Distilling the Knowledge in a Neural Network.* NIPS DL Workshop.
-- Touvron, H. et al. (2021). *Training data-efficient image transformers (DeiT).* ICML.
-- Liu, Z. et al. (2021). *Swin Transformer.* ICCV.
+Peter West et al., *Symbolic Knowledge Distillation: from General Language Models to Commonsense
+Models*, NAACL 2022.
