@@ -17,7 +17,7 @@ and then measure what the resulting students cost to run.
 
 | | setup | headline | notebook | write-up |
 |---|---|---|---|---|
-| **P1** | GPT-2 124M ← FLAN-T5-Large 780M, 700 ATOMIC pairs × 7 relations, 3 seeds | ADCFT **0.102 ROUGE-L** vs 0.082 rate-matched random vs 0.093 static, at matched teacher budget and gradient steps. Held-out NLL ordering is the reverse and is inside seed variance. | [P1](notebooks/P1_adcft_ablation.ipynb) | [P1_RESULTS.md](results/P1_RESULTS.md) |
+| **P1** | GPT-2 124M ← FLAN-T5-Large 780M, 700 ATOMIC pairs × 7 relations, 3 seeds | ADCFT **0.102 ROUGE-L** vs 0.082 rate-matched random vs 0.093 static, at matched teacher budget and gradient steps. Held-out NLL ordering is the reverse and is inside seed variance. | [P1](notebooks/P1_ADCFT_ablation.ipynb) | [P1_RESULTS.md](results/P1_RESULTS.md) |
 | **P2** | INT8 dynamic quantization of the 124M student, CPU | **2.05× smaller, 1.20× faster, 87.8% ROUGE-L retained**; quantizing the weight-tied `lm_head` inflates the checkpoint 39 MB and costs 145% NLL | [P2](notebooks/P2_int8_quantization.ipynb)\* | [P2_RESULTS.md](results/P2_RESULTS.md) |
 | **P3** | DeiT-Tiny 5.5M ← DeiT-Small 21.7M, CIFAR-100 | Gram alignment **+2.98 pp** top-1 over logit-KD at matched loss weight; best student 75.29% = **92.3%** of the teacher at **3.95×** fewer parameters | [P3](notebooks/P3_cifar100_gram_alignment.ipynb)\* | [P3_RESULTS.md](results/P3_RESULTS.md) |
 | **P4** | CLIP ViT-B/32 151M → half-depth student 90M, CIFAR-100 zero-shot | Cross-modal Gram **did not transfer**: +0.13 pp over logit-KD, and both lose ~11 pp to plain feature-space MSE | [P4](notebooks/P4_vlm_crossmodal_gram.ipynb) | [p4_summary.json](results/p4_summary.json) |
@@ -48,8 +48,22 @@ Read the per-experiment `Limitations` sections before reusing any number. In bri
   the test set. It is a controlled comparison at a fixed small budget, not a benchmark result.
 - P4 is one seed and all three students are far below the teacher; it compares loss terms, not
   compression.
-- **Not implemented:** Procrustes shape distance, 2nd-order/Hessian alignment, INT4, ImageNet, and any
-  on-device (Jetson / Raspberry Pi) deployment. These appear in the project proposal only.
+
+## Proposed next steps
+
+These are specified in the project proposal and are the intended continuation of the work; none of
+them are implemented here yet.
+
+- **Richer geometry terms.** The Gram matrix is the first-order case. A Procrustes shape distance
+  would make the alignment invariant to rotation of the student's embedding basis, and a
+  2nd-order/Hessian term would match local curvature instead of pairwise similarity.
+- **A modality-appropriate structural loss for VLMs.** P4 shows the in-batch Gram term does not
+  survive the image↔text crossing. The next arm should align structure *within* each tower before
+  attempting to match it across them.
+- **INT4, and a larger vision benchmark.** INT8 gave 2.05× for 2.7% NLL; INT4 and an ImageNet-scale
+  run would test whether the P2 and P3 results hold at a realistic training and inference budget.
+- **On-device measurement.** Checkpoint size and CPU throughput are proxies. Jetson / Raspberry Pi
+  latency and energy figures are what a compression claim ultimately rests on.
 
 ## Layout
 
