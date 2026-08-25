@@ -60,8 +60,9 @@ Per-seed NLL:
 
 1. **Distillation works.** Every arm improves on the untrained student (5.013 → 3.61–4.05 NLL), on ~32 teacher
    queries and ~96 gradient updates.
-2. **The gate is a working budget control.** Consultation rate 1.2% → 20.6% moves NLL 4.52 → 3.18, a clean
-   dose–response. The adaptive percentile threshold does what a fixed τ could not.
+2. **The gate is a working budget control.** Consultation rate 1.6% → 20.6% moves NLL 4.52 → 3.18, a
+   dose–response over most of the swept range; the lowest point swept, 1.2%, breaks monotonicity at
+   4.182 on a single seed. The adaptive percentile threshold does what a fixed τ could not.
 3. **Confusion gating did NOT beat random selection on held-out likelihood.** ADCFT 3.783 vs Random 3.614, and
    ADCFT is worse on all three seeds individually (+0.41, +0.08, +0.02). Consistent direction, small margin.
 4. **Confusion gating DID give the best ROUGE-L** (0.102 vs 0.082 random, 0.093 static) — +24% relative over the

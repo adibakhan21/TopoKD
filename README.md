@@ -26,10 +26,11 @@ and then measure what the resulting students cost to run.
 
 ## What the experiments actually establish
 
-- Conditional consultation is a working **budget control**. Moving the gate from a 1.2% to a 20.6%
-  consultation rate moves held-out NLL from 4.52 to 3.18 — a clean dose–response. A fixed threshold
-  could not do this: the usable entropy band is ~1.7 nats wide, so 5% vs 10% query rate is a τ
-  difference of 0.04.
+- Conditional consultation is a working **budget control**. Moving the gate from a 1.6% to a 20.6%
+  consultation rate moves held-out NLL from 4.52 to 3.18 — a dose–response over most of the swept
+  range, though the lowest point swept (1.2%) breaks monotonicity at 4.182 on a single seed. A fixed
+  threshold could not do this: the usable entropy band is ~1.7 nats wide, so 5% vs 10% query rate is
+  a τ difference of 0.04.
 - **Confusion gating did not beat random selection on held-out likelihood.** It wins on ROUGE-L at
   identical teacher spend and loses on NLL, and the static arm's seed σ is 0.634. At three seeds
   neither direction is significant. This is reported as-is rather than resolved in the method's favour.
